@@ -24,3 +24,6 @@ void present_one_touch_rect(float *out);
 void present_set_hud(int size_percent, int corner, int menu_mode);
 // The screens drawn as the layout says (no one-screen composition).
 void present_draw_screens(const int layout[8], int w, int h, float t);
+// Linux front end: the second screen drawn over the first (a corner of it). bottom_first: the bottom screen's
+// rectangle is drawn first (it is the large one); border: pixels of black frame around the one drawn over.
+void present_set_overlay(bool bottom_first, int border);

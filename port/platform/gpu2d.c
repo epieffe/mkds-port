@@ -557,7 +557,8 @@ static void windows(const Engine *e, int y, const Line *line, uint8_t *mask) {
 // in an alpha blend).
 #include <time.h>
 // Tests (MKDS_PROF, gl/present.c): where the 2D time goes.
-extern int g_present_prof;
+// Tests (MKDS_PROF): defined by gl/present.c; builds without it have this one.
+__attribute__((weak)) int g_present_prof;
 double g_gpu2d_prof[4];
 static inline double prof_ms(void) {
     struct timespec ts;

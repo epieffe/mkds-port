@@ -5,9 +5,14 @@ project(mkds_port C)
 # - 32-bit targets (armeabi-v7a, the i386 Linux test build): one image, the game linked with the platform layer.
 # - 64-bit ARM (arm64-v8a, aarch64 Linux): the game and the DS platform layer form a separate "guest" image built
 #   with GCC for AArch64 with 32-bit pointers (tools/build_guest.py), loaded below 4 GiB by the host library.
+# - 64-bit x86 (Linux PCs): the same guest image, built with GCC's x32 ABI (x86_64 code, 32-bit pointers).
 if (CMAKE_SIZEOF_VOID_P EQUAL 8)
-    if (NOT CMAKE_SYSTEM_PROCESSOR MATCHES "aarch64|arm64" AND NOT ANDROID_ABI STREQUAL "arm64-v8a")
-        message(FATAL_ERROR "64-bit builds are for AArch64 only")
+    if (CMAKE_SYSTEM_PROCESSOR MATCHES "aarch64|arm64" OR ANDROID_ABI STREQUAL "arm64-v8a")
+        set(GUEST_ARCH aarch64)
+    elseif (CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64|AMD64" AND NOT ANDROID)
+        set(GUEST_ARCH x86_64)
+    else()
+        message(FATAL_ERROR "64-bit builds are for AArch64 and x86_64 Linux only")
     endif()
     set(GUEST_SPLIT ON)
 endif()
@@ -80,9 +85,14 @@ file(GLOB HOST_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/host/*.c)
 if (GUEST_SPLIT)
     # The game side: the guest image, its loader and the host side of the system services.
     set(GUEST_DIR ${CMAKE_CURRENT_BINARY_DIR}/guest)
-    set(GUEST_CROSS "aarch64-linux-gnu-" CACHE STRING "Prefix of the GCC cross toolchain for the guest image")
+    if (GUEST_ARCH STREQUAL "x86_64")
+        set(GUEST_CROSS_DEFAULT "-") # no prefix: the PC's own GCC builds x32 code
+    else()
+        set(GUEST_CROSS_DEFAULT "aarch64-linux-gnu-")
+    endif()
+    set(GUEST_CROSS "${GUEST_CROSS_DEFAULT}" CACHE STRING "Prefix of the GCC (cross) toolchain for the guest image")
     add_custom_target(guest_image ALL
-        COMMAND ${Python3_EXECUTABLE} ${REPO}/tools/build_guest.py ${GEN} ${GUEST_DIR} ${GUEST_CROSS}
+        COMMAND ${Python3_EXECUTABLE} ${REPO}/tools/build_guest.py ${GEN} ${GUEST_DIR} ${GUEST_CROSS} ${GUEST_ARCH}
         BYPRODUCTS ${GUEST_DIR}/guest.elf
         COMMENT "Building the guest image (game, 32-bit pointers)")
     file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/guest_image.S
@@ -166,6 +176,21 @@ else()
     endif()
     port_target(mkds)
     port_link_game(mkds)
+    # The playable Linux version (handhelds and PCs, tools/linux/build.sh): SDL2 window, input and sound, the same
+    # OpenGL ES 3 presentation as on Android.
+    option(SDL_FRONTEND "Linux: also build mkds-sdl, the playable version (SDL2, OpenGL ES 3)" OFF)
+    if (SDL_FRONTEND)
+        find_package(PkgConfig REQUIRED)
+        pkg_check_modules(SDL2 REQUIRED IMPORTED_TARGET sdl2)
+        file(GLOB SDL_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/sdl/*.c)
+        set(SRC ${GAME_SIDE_SOURCES} ${RENDER_SOURCES} ${GL_SOURCES} ${SDL_SOURCES})
+        list(REMOVE_DUPLICATES SRC)
+        add_executable(mkds-sdl ${SRC})
+        target_link_libraries(mkds-sdl PRIVATE PkgConfig::SDL2 GLESv2 pthread m)
+        target_link_options(mkds-sdl PRIVATE -Wl,-z,now)
+        port_target(mkds-sdl)
+        port_link_game(mkds-sdl)
+    endif()
     if (HOST_IPC)
         set(SRC ${GAME_SIDE_SOURCES} ${P}/ipc/server.c)
         list(REMOVE_DUPLICATES SRC)

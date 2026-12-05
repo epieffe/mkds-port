@@ -376,6 +376,13 @@ s32 CollideKartWithMapObject(Kart *kart, MapObject *mapObject) {
         responses[1] = response;
         if ((mapObject->mFlags & MAP_OBJECT_FLAG_NUMBER_OVERFLOW) == 0) {
             responses[1] = mapObject->mKindData->mCollideKartCallback(mapObject, kart, &responses[0], &responses[1]);
+#ifdef PLATFORM_PORT
+            // Most of these callbacks return a u8 (CollideKartWithRock, CollideKartWithWanwan, ...) and are called
+            // through this s32 pointer: the response is the low byte only. ARM code happens to return it extended;
+            // x86_64 code may leave the rest of the register as it was (the index then runs far out of
+            // gCollideKartWithMapObjectResponses).
+            responses[1] = (u8) responses[1];
+#endif
         }
         if (gRaceSetup->mMode == MODE_MISSION_RUN && responses[0] == 1 && gRaceSetup->mMode == MODE_MISSION_RUN) {
             AddMissionRunCountForMapObjectKind(mapObject->mKind);
@@ -415,6 +422,9 @@ s32 CollideItemObjectWithMapObject(ItemObject *itemObject, MapObject *mapObject,
         if ((mapObject->mFlags & MAP_OBJECT_FLAG_NUMBER_OVERFLOW) == 0) {
             responses[1] =
                 mapObject->mKindData->mCollideItemObjectCallback(mapObject, itemObject, &responses[0], &responses[1]);
+#ifdef PLATFORM_PORT
+            responses[1] = (u8) responses[1]; // u8 callbacks, as for the karts above
+#endif
         }
         if (gRaceSetup->mMode == MODE_MISSION_RUN && responses[0] == 1 && gRaceSetup->mMode == MODE_MISSION_RUN) {
             AddMissionRunCountForMapObjectKind(mapObject->mKind);

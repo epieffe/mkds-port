@@ -1,0 +1,19 @@
+{
+    "version": 2,
+    "name": "mkds.zip",
+    "items": ["Mario Kart DS.sh", "mkds"],
+    "items_opt": [],
+    "attr": {
+        "title": "Mario Kart DS",
+        "porter": [],
+        "desc": "Native port of the Mario Kart DS decompilation (not an emulator). The touch screen is shown over a corner of the top screen; L2 swaps them.",
+        "inst": "Copy your Mario Kart DS (Europe, AMCP) .nds ROM into ports/mkds/.",
+        "genres": ["racing"],
+        "image": null,
+        "rtr": false,
+        "exp": true,
+        "runtime": null,
+        "reqs": [],
+        "arch": ["aarch64"]
+    }
+}

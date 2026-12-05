@@ -1,8 +1,8 @@
-// Host side of the arm64 build: loads the guest image (the game and the DS platform layer compiled with 32-bit
-// pointers, tools/build_guest.py) below 4 GiB and connects it to the host.
+// Host side of the 64-bit builds (arm64; x86_64 Linux, the guest built for x32): loads the guest image (the game and
+// the DS platform layer compiled with 32-bit pointers, tools/build_guest.py) below 4 GiB and connects it to the host.
 //
-// - The image is an ELF32 AArch64 executable linked at GUEST_BASE, embedded in this library; its segments are
-//   copied to their addresses.
+// - The image is an ELF32 executable (AArch64 ILP32, or x86_64 x32) linked at GUEST_BASE, embedded in this library;
+//   its segments are copied to their addresses.
 // - Everything the guest can see must be below 4 GiB: its image, the DS memory map, the memory the host gives it
 //   (host_low_alloc) and the stacks it runs on. Threads the host creates for the guest get stacks there; host threads
 //   that call into the guest (renderer, audio) switch to a stack there for the call (guest_call).
@@ -109,6 +109,28 @@ static void *map_low(uint32_t addr, size_t size) {
 // ------------------------------------------------------------------------------------------------ calls
 // Calls fn(a0, a1, a2) with the stack pointer at stack_top (guest_call.S).
 uint64_t guest_call_on_stack(uint64_t fn, uint64_t a0, uint64_t a1, uint64_t a2, void *stack_top);
+#if defined(__x86_64__)
+// x86_64 (the guest built with -mx32): the same, in the System V calling convention (fn rdi, a0-a2 rsi rdx rcx,
+// stack_top r8; rbx is callee-saved, the stack stays 16-byte aligned at the call).
+__asm__(".text\n.globl guest_call_on_stack\n.type guest_call_on_stack, @function\n"
+        "guest_call_on_stack:\n"
+        "  push %rbp\n"
+        "  mov %rsp, %rbp\n"
+        "  push %rbx\n"
+        "  sub $8, %rsp\n"
+        "  mov %rsp, %rbx\n"
+        "  mov %rdi, %rax\n"
+        "  mov %rsi, %rdi\n"
+        "  mov %rdx, %rsi\n"
+        "  mov %rcx, %rdx\n"
+        "  mov %r8, %rsp\n"
+        "  call *%rax\n"
+        "  mov %rbx, %rsp\n"
+        "  add $8, %rsp\n"
+        "  pop %rbx\n"
+        "  pop %rbp\n"
+        "  ret\n");
+#else
 __asm__(".text\n.globl guest_call_on_stack\n.type guest_call_on_stack, %function\n"
         "guest_call_on_stack:\n"
         "  stp x29, x30, [sp, #-32]!\n"
@@ -125,6 +147,7 @@ __asm__(".text\n.globl guest_call_on_stack\n.type guest_call_on_stack, %function
         "  ldr x19, [sp, #16]\n"
         "  ldp x29, x30, [sp], #32\n"
         "  ret\n");
+#endif
 
 static __thread uint8_t *t_call_stack; // this host thread's stack for calls into the guest
 static __thread bool t_on_guest_stack;  // threads started for the guest already run on one
@@ -195,8 +218,13 @@ bool guest_load(void) {
     if (!s_arena || !s_stacks) return false;
     const uint8_t *img = guest_image_start;
     const Elf32Header *eh = (const Elf32Header *) img;
-    if (memcmp(eh->ident, "\x7f" "ELF", 4) != 0 || eh->ident[4] != 1 || eh->machine != 183) {
-        port_log("bridge: the embedded guest is not an ELF32 AArch64 image");
+#if defined(__x86_64__)
+    const uint16_t machine = 62; // EM_X86_64 (x32)
+#else
+    const uint16_t machine = 183; // EM_AARCH64 (ILP32)
+#endif
+    if (memcmp(eh->ident, "\x7f" "ELF", 4) != 0 || eh->ident[4] != 1 || eh->machine != machine) {
+        port_log("bridge: the embedded guest is not an ELF32 image for this processor");
         return false;
     }
     for (int i = 0; i < eh->phnum; i++) {

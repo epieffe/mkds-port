@@ -1,0 +1,9 @@
+<?xml version="1.0"?>
+<gameList>
+  <game>
+    <path>./Mario Kart DS.sh</path>
+    <name>Mario Kart DS</name>
+    <desc>Native port of the Mario Kart DS decompilation. Needs your own Mario Kart DS (Europe) ROM in ports/mkds/. L2 swaps the screens.</desc>
+    <genre>Racing</genre>
+  </game>
+</gameList>

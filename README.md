@@ -183,6 +183,11 @@ and 3S). It installs next to the phone app, with its own save file.
 
 Build it with `./gradlew assembleQuestRelease` (the phone app: `assemblePhoneRelease`).
 
+## Linux (handhelds and PCs)
+A Linux version runs on AArch64 handhelds (Knulli, e.g. the Anbernic RG40XXH, and PortMaster systems) and on x86_64
+PCs: the top screen fills the display with the touch screen over its lower right corner, L2 swaps them. Single
+player only. Installing, controls and building (`tools/linux/build.sh`, Docker only): [docs/linux.md](docs/linux.md).
+
 ## Building
 Clone the repository (the decompilation is included in `decomp/`):
 ```shell

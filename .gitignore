@@ -3,6 +3,7 @@
 *.srl
 *.sav
 build/
+/dist/
 .gradle/
 .cxx/
 local.properties

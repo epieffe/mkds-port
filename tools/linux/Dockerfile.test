@@ -1,0 +1,8 @@
+# Test environment (on top of the build image): a virtual X display with Mesa's software OpenGL ES, to run the x86_64
+# mkds-sdl, press keys (xdotool) and take screenshots without a screen. The arm64 libraries let the AArch64 build run
+# there too, under qemu-aarch64 (slowly: for checking that it starts and draws).
+FROM mkds-linux-build
+RUN apt-get update -q && apt-get install -y -q --no-install-recommends \
+        xvfb xdotool x11-apps imagemagick gdb libgl1-mesa-dri libgles2 libegl1 libsdl2-2.0-0 \
+        libgl1-mesa-dri:arm64 libgles2:arm64 libegl1:arm64 libegl-mesa0:arm64 libsdl2-2.0-0:arm64 \
+    && rm -rf /var/lib/apt/lists/*

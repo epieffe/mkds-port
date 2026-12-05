@@ -496,14 +496,35 @@ bool present_engine_a_on_top(void) { return s_shown.a_on_top; }
 static GLuint s_target; // the framebuffer present_draw draws into (0: the window)
 void present_set_target(uint32_t framebuffer) { s_target = framebuffer; }
 
+// The screens are drawn in order, the second over the first (the Linux front end shows one screen in a corner of the
+// other): the bottom screen first when it is the large one; the second one framed by a border of that many pixels.
+static bool s_bottom_first;
+static int s_overlay_border;
+void present_set_overlay(bool bottom_first, int border) {
+    s_bottom_first = bottom_first;
+    s_overlay_border = border;
+}
+
+static void overlay_border(const int *r, int h) {
+    int b = s_overlay_border;
+    if (b <= 0) return;
+    glEnable(GL_SCISSOR_TEST);
+    glScissor(r[0] - b, h - (r[1] + r[3]) - b, r[2] + 2 * b, r[3] + 2 * b); // GL's origin is the lower left corner
+    glClearColor(0, 0, 0, 1);
+    glClear(GL_COLOR_BUFFER_BIT);
+    glDisable(GL_SCISSOR_TEST);
+}
+
 static void draw_alt(const int layout[8], int w, int h, float t) {
     glBindFramebuffer(GL_FRAMEBUFFER, s_target);
     glViewport(0, 0, w, h);
     glClearColor(0, 0, 0, 1);
     glClear(GL_COLOR_BUFFER_BIT);
     int live = s_shown.a_on_top ? 0 : 1;
-    for (int screen = 0; screen < 2; screen++) {
+    for (int order = 0; order < 2; order++) {
+        int screen = s_bottom_first ? 1 - order : order;
         if (layout[screen * 4 + 2] <= 0 || layout[screen * 4 + 3] <= 0) continue; // hidden
+        if (order == 1) overlay_border(&layout[screen * 4], h);
         // One screen (only the first rectangle): the game draws the same view on both screens in turn (see
         // PORT_OPTION_ONE_SCREEN): the latest one is shown.
         const Held *hd = &s_held[s_one && s_held[live].valid ? live : screen];
@@ -682,10 +703,12 @@ void present_draw_screens(const int layout[8], int w, int h, float t) {
     glViewport(0, 0, w, h);
     glClearColor(0, 0, 0, 1);
     glClear(GL_COLOR_BUFFER_BIT);
-    for (int screen = 0; screen < 2; screen++) { // 0 = top rectangle, 1 = bottom rectangle
+    for (int order = 0; order < 2; order++) {
+        int screen = s_bottom_first ? 1 - order : order; // 0 = top rectangle, 1 = bottom rectangle
         bool engine_a = (screen == 0) == s_shown.a_on_top;
         int r[4];
         if (layout[screen * 4 + 2] <= 0 || layout[screen * 4 + 3] <= 0) continue; // hidden
+        if (order == 1) overlay_border(&layout[screen * 4], h);
         float w2 = (float) (screen == 0 ? s_shown.width_top : s_shown.width_bottom), w3 = 256.0f * wide;
         float wq = engine_a && !s_shown.software && w3 > w2 ? w3 : w2; // the screen's width in DS pixels
         fit(&layout[screen * 4], wq / 192.0f, r);

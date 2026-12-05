@@ -236,20 +236,22 @@ int main(int argc, char **argv) {
     }
     extern int g_wm7_trace __attribute__((weak));
     if (&g_wm7_trace && getenv("MKDS_WMTRACE")) g_wm7_trace = 1;
-    extern int g_port_hit_trace;
-    if (getenv("MKDS_HITTRACE")) g_port_hit_trace = 1;
+    // Test switches of the game side are not reachable in the arm64 split build (weak).
+    extern int g_port_hit_trace __attribute__((weak));
+    if (&g_port_hit_trace && getenv("MKDS_HITTRACE")) g_port_hit_trace = 1;
     extern int g_present_prof;
     if (getenv("MKDS_PROF")) g_present_prof = 1;
     extern void gl3d_set_texture_filter(int mode) __attribute__((weak));
     if (gl3d_set_texture_filter && getenv("MKDS_TEXFILTER")) gl3d_set_texture_filter(atoi(getenv("MKDS_TEXFILTER")));
-    extern int g_port_test_thunder;
-    if (getenv("MKDS_THUNDER")) g_port_test_thunder = atoi(getenv("MKDS_THUNDER"));
-    extern int g_port_course;
-    if (getenv("MKDS_COURSE")) g_port_course = atoi(getenv("MKDS_COURSE"));
+    extern int g_port_test_thunder __attribute__((weak));
+    if (&g_port_test_thunder && getenv("MKDS_THUNDER")) g_port_test_thunder = atoi(getenv("MKDS_THUNDER"));
+    extern int g_port_course __attribute__((weak));
+    if (&g_port_course && getenv("MKDS_COURSE")) g_port_course = atoi(getenv("MKDS_COURSE"));
     extern int g_ds_trace __attribute__((weak));
     if (&g_ds_trace && getenv("MKDS_DSTRACE")) g_ds_trace = 1;
     // MKDS_ONE: as the phone app, one screen (the game told through its options, see port_option).
-    guest_set_language(lang | (getenv("MKDS_ONE") ? 0x200 : 0));
+    // Set once the guest is loaded (the 64-bit builds write it into the guest image).
+    int language = lang | (getenv("MKDS_ONE") ? 0x200 : 0);
     mkdir(s_out, 0755);
 #ifdef PORT_IPC
     // Two processes, as on arm64 Android: mkds_server (next to this program) runs the game in real time.
@@ -259,6 +261,7 @@ int main(int argc, char **argv) {
     char *slash = strrchr(exe, '/');
     snprintf(slash ? slash + 1 : exe, sizeof(exe) - (size_t) (slash ? slash + 1 - exe : 0), "mkds_server");
     if (!guest_load()) port_fatal("cannot create the shared memory");
+    guest_set_language(language);
     const char *err = ipc_start(exe, argv[1], save, ".", 59826);
     if (err) port_fatal("%s", err);
     uint64_t last = 0;
@@ -285,6 +288,7 @@ int main(int argc, char **argv) {
     if (!port_mem_init() || !guest_load()) {
         port_fatal("cannot reserve the DS address space / load the game");
     }
+    guest_set_language(language);
     if (!port_rom_open(argv[1])) {
         return 1;
     }
