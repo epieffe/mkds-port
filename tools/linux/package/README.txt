@@ -22,6 +22,7 @@ Controls          Gamepad                      Keyboard
   Fullscreen                                   F11 or Alt+Enter
 
 Most menus also work with the D-pad and A / B.
+The Anbernic RG351P / RG351M / RG351V controller is recognised by itself.
 
 Files
   mkds.cfg   settings (language, 3D resolution, size of the small screen...), explained inside

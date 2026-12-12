@@ -51,11 +51,43 @@ void input_init(void) {
     }
 }
 
+// Built-in controllers that need a mapping SDL may not have. Without one, SDL guesses from the Linux button and axis
+// codes, and that guess is wrong for these pads. The entries are matched by USB vendor and product, not by a fixed
+// GUID, so they work whatever version number this device's SDL puts in the GUID.
+static const struct {
+    uint16_t vendor, product;
+    const char *mapping; // everything after the GUID
+} s_builtin[] = {
+    // Anbernic RG351P / RG351M / RG351V: the internal "OSH PB Controller". SDL's own guess puts the stick on the
+    // left trigger (screen swap) and the right stick (touch cursor), and mixes up Start, Select, L1/R1 and L2/R2.
+    // AmberELEC's mapping with A/B, X/Y and Start/Select swapped: tried on an RG351V, its own had all three reversed.
+    {0x1209, 0x3100,
+     "OpenSimHardware OSH PB Controller,a:b1,b:b0,x:b3,y:b2,back:b7,start:b6,leftshoulder:b4,rightshoulder:b5,"
+     "lefttrigger:b10,righttrigger:b11,leftstick:b8,guide:b9,dpup:h0.1,dpdown:h0.4,dpleft:h0.8,dpright:h0.2,"
+     "leftx:a0~,lefty:a1~,rightx:a2,righty:a3"},
+};
+
+static void add_builtin_mapping(int index, const char *guid) {
+    // A mapping in mkds.cfg is the player's choice and wins. A built-in one replaces SDL's guess and also
+    // PortMaster's: some PortMaster versions have this pad's Start and Select the wrong way round.
+    if (g_cfg.mapping[0]) return;
+    Uint16 vendor = SDL_JoystickGetDeviceVendor(index), product = SDL_JoystickGetDeviceProduct(index);
+    for (size_t k = 0; k < sizeof(s_builtin) / sizeof(s_builtin[0]); k++) {
+        if (s_builtin[k].vendor != vendor || s_builtin[k].product != product) continue;
+        char line[512];
+        SDL_snprintf(line, sizeof(line), "%s,%s", guid, s_builtin[k].mapping);
+        if (SDL_GameControllerAddMapping(line) < 0) port_log("input: built-in mapping not accepted (%s)", SDL_GetError());
+        else port_log("input: built-in mapping for %04x:%04x", vendor, product);
+        return;
+    }
+}
+
 static void open_device(int index) {
     for (int i = 0; i < MAX_PADS; i++) {
         if (s_pads[i] || s_joys[i]) continue;
         char guid[64];
         SDL_JoystickGetGUIDString(SDL_JoystickGetDeviceGUID(index), guid, sizeof(guid));
+        add_builtin_mapping(index, guid);
         if (SDL_IsGameController(index)) {
             s_pads[i] = SDL_GameControllerOpen(index);
             if (s_pads[i]) port_log("input: controller \"%s\" (%s)", SDL_GameControllerName(s_pads[i]), guid);

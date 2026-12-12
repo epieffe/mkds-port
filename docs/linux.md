@@ -63,6 +63,10 @@ The same folder works with **PortMaster** on other systems (ROCKNIX, muOS, ArkOS
 `ports` folder in the same way. The launcher takes the device's controller mapping from PortMaster when it is
 installed.
 
+The Anbernic RG351P, RG351M and RG351V's built-in controller is recognised by itself: no `mapping` is needed
+(`log.txt` says `built-in mapping`). The RG351V has no right stick, so the touch cursor cannot be moved there; the
+game's menus work with the D-pad and A / B.
+
 ## PCs (x86_64)
 The program needs SDL2 and OpenGL ES 3 (Mesa), which almost every desktop has:
 `sudo apt install libsdl2-2.0-0 libgles2` on Debian and Ubuntu, `sudo dnf install SDL2 mesa-libGLES` on Fedora.
